@@ -1,0 +1,9 @@
+# Keep the same source and configuration line endings on Windows and Linux.
+* text=auto eol=lf
+
+# Keep the supplied input files and author-written originals byte-for-byte.
+/data/*.csv -text whitespace=cr-at-eol
+/data/*.json -text whitespace=cr-at-eol
+/src/seed_data.py -text whitespace=cr-at-eol
+# The handover uses Markdown hard line breaks (two trailing spaces).
+/CUSTOMER_HANDOVER.md -text whitespace=cr-at-eol,-blank-at-eol

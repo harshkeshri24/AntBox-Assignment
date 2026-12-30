@@ -1,0 +1,43 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+linkColor = "#2563EB"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+blueColor = "#2563EB"
+greenColor = "#059669"
+orangeColor = "#D97706"
+redColor = "#DC2626"
+grayColor = "#64748B"
+codeBackgroundColor = "#F1F5F9"
+codeTextColor = "#0F172A"
+font = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+baseFontSize = 15
+headingFontSizes = ["28px", "20px", "17px", "16px", "15px", "14px"]
+baseRadius = "10px"
+buttonRadius = "8px"
+showSidebarBorder = false
+showWidgetBorder = true
+paddingTop = "1.4rem"
+paddingBottom = "2rem"
+dataframeBorderColor = "#E2E8F0"
+dataframeHeaderBackgroundColor = "#F1F5F9"
+dataframeHeaderTextColor = "#475569"
+chartCategoricalColors = ["#2563EB", "#D97706", "#64748B", "#059669"]
+
+[theme.sidebar]
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+codeBackgroundColor = "#1E293B"
+codeTextColor = "#F8FAFC"
+textColor = "#F8FAFC"
+linkColor = "#DBEAFE"
+primaryColor = "#2563EB"
+borderColor = "#334155"
+paddingTop = "0rem"
+paddingBottom = "1rem"
