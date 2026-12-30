@@ -1,12 +1,12 @@
 # SwiftShip — Revenue Intelligence & Logistics Assurance
 
-SwiftShip Logistics needs to find billing errors and late shipments across three systems that report the same orders differently. This five-page Streamlit application compares ERP promises and contract rates with carrier scans and invoice charges. Operations can trace each finding back to the source, and Finance can prioritize disputes by dollar impact.
-
-**Live dashboard** · `<LIVE_DEPLOYMENT_URL>` (pending publication)
+## [Live Demo](https://swiftship-revenue-assurance.streamlit.app/)
 
 [Customer handover](CUSTOMER_HANDOVER.md) · [Verified financial evidence](VERIFIED_EVIDENCE.md) · [Local setup](#run-from-a-fresh-checkout) · [Workflow demo](#operator-workflows)
 
-> **Public demo safety** — Use synthetic data and an operator alias only. Visitors share case decisions and main-database corrections. Use **Simulate dirty feed** to practice edits in a session-specific database.
+SwiftShip Logistics needs to find billing errors and late shipments across three systems that report the same orders differently. This five-page Streamlit application compares ERP promises and contract rates with carrier scans and invoice charges. Operations can trace each finding back to the source, and Finance can prioritize disputes by dollar impact.
+
+> **Shared database and temporary storage** — All visitors can see decisions and corrections saved to the main database. Streamlit Community Cloud may delete the local SQLite file, including those changes and their history. Use synthetic data and an operator alias. For private practice, choose **Data health & quarantine → Simulate dirty feed**.
 
 ## Financial findings
 
@@ -60,13 +60,15 @@ python -m streamlit run app.py
 
 If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` in place of `python` in each command. If the Windows launcher is unavailable, use a Python 3.12 interpreter to create the environment. The tests use temporary SQLite databases.
 
-Open the local URL printed by Streamlit, usually [localhost:8501](http://localhost:8501). If another app occupies the port, add `--server.port 8502` to the run command. Use the upper-left arrow to reopen the sidebar if your browser has it collapsed. Stop the server with Ctrl+C.
+Open the local URL printed by Streamlit, usually `http://localhost:8501`. If another app occupies the port, add `--server.port 8502` to the run command. Use the upper-left arrow to reopen the sidebar if your browser has it collapsed. Stop the server with Ctrl+C.
 
 The first dashboard session builds `swiftship.db` in the writable project root. The three feeds are already in [data/](data/). Running [the generator](src/seed_data.py) replaces them and is unnecessary for setup. For a clean comparison, start from a fresh copy of the source files in a separate directory. The app imports existing data idempotently and upgrades the previous quarantine schema in a transaction, retaining the old rows in `quarantine_legacy`.
 
 ## Verify the demo
 
-Run `python -m pytest -q` from the repository root to exercise the 104 tests in [tests/](tests/). These include Streamlit page interactions, database initialization and upgrades, financial reconciliation, email grounding, workflow history, duplicate replay and simulation isolation. For a manual check, follow these steps on a fresh database.
+**All 104 tests passed on Windows.** Run `python -m pytest -q` from the repository root to repeat the [test suite](tests/). It covers Streamlit page interactions, database initialization and upgrades, financial reconciliation, email grounding, workflow history, duplicate replay and simulation isolation.
+
+The figures below describe a fresh database. Corrections made by other visitors can change the live demo.
 
 1. **Executive overview** should show $4,662 across 35 orders, $3,212 confirmed billing differences, $1,450 estimated SLA exposure and 19/57 breaches (33.3%). The queue prioritizes ORD-0004, ORD-0051 and ORD-0002.
 2. **Exception investigator** opens from **Investigate**. Try ORD-0004. Compare its $192 contract with two $274 invoices, review the $356 dispute and expand both email drafts. Filters combine carrier, tier, exception and severity with literal order search. **Export CSV** includes every filtered result across pages.
@@ -76,9 +78,7 @@ Run `python -m pytest -q` from the repository root to exercise the 104 tests in 
 
 ## Operator workflows
 
-The three implemented stretch features are decision tracking, dirty-feed simulation and quarantine correction with replay.
-
-The figures above describe a fresh database. To try a correction without changing that baseline, start with **Simulate dirty feed**. All workflows use the existing five pages and run without external service credentials.
+The three implemented stretch features are exception decisions with an audit log, isolated dirty-feed simulation and quarantine correction with validated replay. To try a correction without changing the shared database, start with **Simulate dirty feed**.
 
 ### Review an exception
 
@@ -130,22 +130,19 @@ The [configuration](src/config.py) defines rates, tolerances, active scans and a
 
 ## Deployment on Streamlit Community Cloud
 
-1. Publish the repository to GitHub with the entry point, configuration, source folders and all three data files. Keep generated databases and secrets out of Git.
-2. In [Community Cloud](https://share.streamlit.io/), create an app from the GitHub repository. Use the following [deployment settings](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
+The [live application](https://swiftship-revenue-assurance.streamlit.app/) runs on [Streamlit Community Cloud](https://share.streamlit.io/). To reproduce the deployment, use the following [deployment settings](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
 
-   | Setting | Value |
-   | --- | --- |
-   | Repository | The published public GitHub repository |
-   | Branch | `main` |
-   | Main file path | `app.py` at the repository root |
-   | Advanced settings → Python version | `3.12` |
-   | Secrets | Leave empty |
-   | Dependencies | Root `requirements.txt`, automatically detected |
-   | Streamlit theme | Root `.streamlit/config.toml` |
-   | App URL | Use the generated subdomain or an available custom name |
+| Setting | Value |
+| --- | --- |
+| Repository | [harshkeshri24/AntBox-Assignment](https://github.com/harshkeshri24/AntBox-Assignment) |
+| Branch | `main` |
+| Main file path | `app.py` at the repository root |
+| Advanced settings → Python version | `3.12` |
+| Secrets | Leave empty |
+| Dependencies | Root `requirements.txt`, automatically detected |
+| Streamlit theme | Root [`.streamlit/config.toml`](.streamlit/config.toml) |
+| [Sharing](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app) | This app is public and searchable |
 
-3. Deploy and open the app. The first session creates SQLite and imports the bundled files. No seed command, database upload or additional startup script is required.
-4. Set [sharing](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app) to **This app is public and searchable**. Open both links in a signed-out browser. Check the baseline before editing any records, try the filters and inspect the three evidence cards for ORD-0004 and UNKNOWN-001.
-5. Replace the live URL placeholder at the top of this README with the verified public app link.
+The first session creates SQLite and imports the bundled files. No seed command, database upload or additional startup script is required. To check public access, open the repository and demo in a signed-out browser, try the filters and inspect the evidence for ORD-0004 and UNKNOWN-001.
 
 **SQLite persistence.** [Community Cloud does not guarantee local file persistence](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data). If the local database disappears, the next session rebuilds the synthetic baseline from Git. Decisions, replayed corrections and their history cannot be reconstructed from those files. A durable service would need persistent storage, backups and access controls.
