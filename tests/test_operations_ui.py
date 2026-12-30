@@ -95,9 +95,12 @@ def test_isolated_simulation_correction_reset_and_page_switch():
     assert sim.snapshot()[1] == 2
     app.selectbox(key="sandbox-rejection").select_index(1).run()
     data = json.loads(app.text_area[0].value)
+    click(app, "Map delivery_due to promised_date")
     data["promised_date"] = data.pop("delivery_due")
+    assert json.loads(app.text_area[0].value) == data
+    assert sim.snapshot()[1] == 2
+    assert next(b for b in app.button if b.label == "Replay correction").disabled
     app.text_input(key="sandbox-operator").set_value("Lee")
-    app.text_area[0].set_value(json.dumps(data))
     click(app, "Validate correction")
     click(app, "Replay correction")
     assert not app.error and sim.snapshot()[1] == 0

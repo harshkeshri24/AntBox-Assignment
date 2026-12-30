@@ -16,6 +16,9 @@ metrics([
     ("Estimated exposure", money(estimated), "SLA and shipment risk", "clock", "amber"),
 ])
 st.caption("Amounts show potential exposure. The source feeds do not record credits or recovered funds.")
+held = report.unmatched_invoice_cents
+if held:
+    st.caption(f"Outside the total · {money(held, compact=True)} unverified, on hold until the invoices match ERP orders.")
 
 work, policy = st.columns([1.85, 1])
 with work, panel("queue", gap=None):
@@ -49,18 +52,19 @@ with policy:
         st.html("".join(amounts))
         st.caption("Billing takes priority, followed by SLA and then stalls. Unmatched records and conflicts carry no attributed amount.")
     with panel("next"):
-        heading("Recommended actions")
-        st.html("""<div class="ss-analysis ss-stack">
-          <div><b>Dispute billing errors</b>Check separate charges, rates and cancellations before requesting a credit.</div>
-          <div><b>Validate SLA estimates</b>Compare delivery scans with the promise and confirm the penalty terms.</div>
-          <div><b>Trace stalled shipments</b>Ask for the current location and next delivery estimate.</div>
-        </div>""")
+        heading("Top fixes by exposure")
+        priorities = report.ranked_fixes()[:3]
+        for rank, (action, amount) in enumerate(priorities, start=1):
+            st.text(f"{rank}. {action} · {money(amount, compact=True)}")
+        if not priorities:
+            st.caption("No positive exposure to rank.")
 
 with st.expander("Rate assumptions and billing rules", icon=":material/calculate:"):
     st.html(f"""<div class="ss-analysis">
       <div><b>Billing</b>Single charges must exceed the contract by more than {money(BILLING_TOLERANCE_CENTS)}.
       Each ID counts once. Multiple distinct invoices trigger review for any positive excess over one contract.
-      Cancelled orders use the full billed amount.</div>
+      Cancelled orders use the full billed amount. For repeat charges, the first invoice's excess over
+      contract counts as a rate difference. Only the remaining excess counts toward the second-charge check.</div>
       <div><b>Delivery SLA</b>Late deliveries and overdue active orders use
       {money(SLA_PENALTY_RATES['Enterprise'])} for Enterprise and
       {money(SLA_PENALTY_RATES['Standard'])} for Standard. Cancellations and disputed delivery histories are excluded from the SLA rate.</div>

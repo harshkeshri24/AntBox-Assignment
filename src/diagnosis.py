@@ -97,8 +97,10 @@ def email_drafts(row):
                   if row["latest_event_at"] else f"We are waiting for a carrier update for {oid}.")
         if row["latest_status"] != "Delivered":
             update += " We will share a revised delivery time as soon as the carrier confirms it."
-        elif row["latest_event_at"] > row["promised_date"]:
-            update += " We apologize for the late delivery."
+        else:
+            if row["latest_event_at"] > row["promised_date"]:
+                update += " We apologize for the late delivery."
+            update += " If you haven't received the shipment, please reply so we can check proof of delivery with the carrier."
         drafts["Customer shipment update"] = (
             f"Subject: Shipment update — {oid}\n\nHello {row['customer_name']},\n\n"
             f"{update}\n\nRegards,\nSwiftShip Logistics"

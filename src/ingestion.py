@@ -4,8 +4,9 @@ import json
 import re
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 
 from .config import CURRENCY, SLA_PENALTY_RATES, TRACKING_STATUSES
@@ -36,10 +37,14 @@ def raw_payload(row):
 
 def parse_date(value):
     text = str(value).strip()
+    zone = "%z" if re.search(r"(?:Z|[+-][0-9]{2}:?[0-9]{2})$", text) else ""
     for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%m-%d-%Y %H:%M:%S"):
         try:
-            return datetime.strptime(text, fmt).isoformat(sep=" ")
-        except ValueError:
+            parsed = datetime.strptime(text, fmt + zone)
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+            return parsed.isoformat(sep=" ")
+        except (ValueError, OverflowError):
             continue
     raise ValueError(f"Malformed timestamp: {text!r}")
 
@@ -81,20 +86,33 @@ def _csv_records(stream):
             yield UnreadableInput("".join(lines[start:end]), f"Malformed CSV: {exc}")
 
 
+def _read_feed(path):
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return [UnreadableInput(path.name, f"Missing feed: {path.name}")]
+    except OSError as exc:
+        return [UnreadableInput(path.name, f"Cannot read {path.name}: {exc.strerror}")]
+
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        # Keep the original bytes even when there is no safe text representation.
+        reason = f"Invalid UTF-8 in {path.name} at byte {exc.start}: {exc.reason}"
+        return [UnreadableInput("hex:" + data.hex(), reason)]
+
+    if path.suffix == ".csv":
+        return list(_csv_records(StringIO(text, newline="")))
+    try:
+        rows = json.loads(text)
+    except json.JSONDecodeError as exc:
+        # A broken JSON array has no trustworthy record boundaries.
+        return [UnreadableInput(text, f"Malformed JSON: {exc}")]
+    return rows if isinstance(rows, list) else [rows]
+
+
 def read_sources(data_dir):
-    sources = {}
-    for source, name in FILES.items():
-        with (Path(data_dir) / name).open(encoding="utf-8-sig", newline="") as stream:
-            if source == "tracking":
-                try:
-                    rows = json.load(stream)
-                except json.JSONDecodeError as exc:
-                    # A broken JSON array has no trustworthy record boundaries.
-                    rows = [UnreadableInput(exc.doc, f"Malformed JSON: {exc}")]
-                sources[source] = rows if isinstance(rows, list) else [rows]
-            else:
-                sources[source] = list(_csv_records(stream))
-    return sources
+    return {source: _read_feed(Path(data_dir) / name) for source, name in FILES.items()}
 
 
 def _text(row, key):

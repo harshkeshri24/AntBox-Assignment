@@ -77,6 +77,9 @@ def test_cancellation_requires_positive_billing_and_disputes_full_charge():
 
 def test_top_three_diagnoses_have_exact_amounts_and_invoice_times(tmp_path):
     report = read_report(db_path=tmp_path / "money.db")
+    amounts = [cents for _, cents in report.ranked_fixes()]
+    assert amounts == [145000, 131900, 121700, 67600]
+    assert sum(amounts) == report.totals["total_cents"]
     top = report.totals["top_fixes"].to_dict("records")
     assert [(r["order_id"], r["attributed_impact_cents"]) for r in top] == [
         ("ORD-0004", 35600), ("ORD-0051", 34700), ("ORD-0002", 29600),

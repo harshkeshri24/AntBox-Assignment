@@ -210,3 +210,42 @@ def test_unreadable_document_and_unclosed_csv_row_retain_text_on_replay(tmp_path
     assert "unexpected end of data" in rejected["invoices"]["reason"]
     assert all(r["duplicate"] == r["raw"] for r in ingest(tmp_path, db).values())
     assert len(snapshot(db)["quarantine"]) == 2
+
+
+def test_offset_dates_are_compared_in_utc_and_raw_scans_are_preserved(tmp_path):
+    db = tmp_path / "offsets.db"
+    order = dict(ORDER, promised_date="2026-12-10T04:30:00+05:30")
+    delivered = dict(EVENT, status="Delivered", timestamp="2026-12-09T23:00:00Z")
+    invalid = dict(EVENT, event_id="BAD-OFFSET", timestamp="2026-12-10T04:30:00+25:00")
+    invoice = dict(INVOICE, invoice_date="2026-12-09 22:15:00-04:00")
+    write_feeds(tmp_path, orders=[order], tracking=[invalid, delivered], invoices=[invoice])
+    report = read_report(tmp_path, db)
+    oid = order["order_id"]
+    assert report.orders[oid]["promised_date"] == "2026-12-09 23:00:00"
+    assert report.events[oid][0]["event_at"] == report.orders[oid]["promised_date"]
+    assert json.loads(report.events[oid][0]["raw_json"]) == delivered
+    assert report.invoices[oid][0]["invoice_date"] == "2026-12-10 02:15:00"
+    assert report.count("SLA Breach") == 0
+    assert [row["record_id"] for row in report.quarantine] == ["BAD-OFFSET"]
+
+
+def test_missing_and_non_utf8_feeds_do_not_block_good_records_or_duplicate_errors(tmp_path):
+    db = tmp_path / "partial.db"
+    write_feeds(tmp_path, invoices=[INVOICE])
+    (tmp_path / "orders.csv").unlink()
+    broken = b'[{"event_id":"\xff"}]'
+    (tmp_path / "tracking_events.json").write_bytes(broken)
+    partial = read_report(tmp_path, db)
+    rejected = {row["source"]: row for row in partial.quarantine}
+    assert rejected["orders"]["reason"] == "Missing feed: orders.csv"
+    assert "Invalid UTF-8 in tracking_events.json" in rejected["tracking"]["reason"]
+    assert json.loads(rejected["tracking"]["raw_payload"]) == "hex:" + broken.hex()
+    assert partial.unmatched_invoice_cents == money_cents(INVOICE["amount"])
+    assert partial.totals["total_cents"] == 0
+    first = snapshot(db)
+    assert all(r["raw"] == r["duplicate"] for r in ingest(tmp_path, db).values())
+    assert snapshot(db) == first
+    write_feeds(tmp_path, orders=[ORDER], tracking=[EVENT], invoices=[INVOICE])
+    restored = read_report(tmp_path, db)
+    assert restored.unmatched_invoice_cents == 0
+    assert len(restored.invoices[ORDER["order_id"]]) == 1

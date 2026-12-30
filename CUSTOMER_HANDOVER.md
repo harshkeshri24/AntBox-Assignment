@@ -1,134 +1,66 @@
 # SwiftShip Logistics — Customer Handover
 
-**Project:** Revenue Intelligence & Logistics Assurance  
-**Prepared by:** Harsh Raj  
-**Date:** 30 December 2026  
-**Audience:** VP of Operations, SwiftShip Logistics
+Harsh Raj · 30 December 2026 · VP of Operations, SwiftShip Logistics
 
-## 1. Executive Summary
+## Financial diagnosis
 
-SwiftShip Logistics faces financial and operational challenges because its ERP, carrier tracking and billing systems operate independently. Manual reconciliation makes it difficult to identify billing discrepancies, delayed deliveries and inconsistent shipment records.
+The synthetic batch shows **$4,662 at risk**. Billing discrepancies account for $3,212 (68.9%). Of 57 eligible shipments, 19 missed their delivery commitments (33.3%). The total excludes $800 of overlapping estimates.
 
-The SwiftShip Revenue Intelligence platform brings these data sources together and automatically identifies exceptions, calculates financial exposure and provides actionable recommendations.
+### Top 3 fixes by amount at risk
 
-Analysis of the synthetic dataset identified $4,662 in attributed financial exposure. The platform helps operations and finance teams prioritize investigations, reduce manual reconciliation and improve financial visibility.
+| Rank | Fix | Amount |
+| ---: | --- | ---: |
+| 1 | Alert ops before shipments miss their promised date | $1,450 (estimate) |
+| 2 | Check each invoice against the contract rate before paying | $1,319 |
+| 3 | Block second charges for the same shipment | $1,217 |
 
-## 2. Financial Diagnosis
+The remaining **$676** is for cancelled shipments. Five unmatched invoices worth **$750** are on hold for ERP verification, outside the total.
 
-The analysis identified the following financial discrepancies:
+**SLA assumptions.** After overlap, the estimate covers eight Enterprise breaches at $150 each and five Standard breaches at $50 each. Finance must confirm these assumed rates.
 
-| Financial Issue | Amount |
-|---|---:|
-| Additional invoice charges | $1,217 |
-| Contract rate variances | $1,319 |
-| Cancelled shipment billing | $676 |
-| Estimated SLA penalties | $1,450 |
-| **Total attributed exposure** | **$4,662** |
+**Monthly savings opportunity.** With one comparable batch per month, recovering 75% of billing discrepancies and avoiding 75% of estimated penalties could save **$3,496.50**. The $18,000 monthly leakage estimate is separate.
 
-Billing discrepancies represent 68.9% of the total attributed exposure. Additionally, 19 out of 57 eligible shipments breached their delivery commitments, resulting in an SLA breach rate of 33.3%.
+## Day 1 capabilities
 
-The reconciliation engine excludes $800 of overlapping financial exposure under its configured attribution policy to prevent double counting.
+- Compare ERP, tracking and billing records. Review shipment timelines, exposure by carrier and exception type, and carrier and customer email drafts.
+- Use **Approve Dispute**, **Escalate** or **Mark Resolved**. The **Audit log** records each decision. Finance confirms credits separately.
+- Correct and replay rejected records. Practise privately with **Simulate dirty feed**.
 
-### Immediate Priorities
-
-| Order ID | Issue | Financial Exposure |
-|---|---|---:|
-| ORD-0004 | Duplicate charge and rate variance | $356 |
-| ORD-0051 | Billing for a cancelled shipment | $347 |
-| ORD-0002 | Duplicate shipment charge | $296 |
-| **Total** | | **$999** |
-
-These three cases should be prioritized for carrier investigation and dispute resolution.
-
-## 3. Monthly Savings Opportunity
-
-Assuming the synthetic dataset represents comparable monthly business activity, the following illustrative savings scenarios can be considered:
-
-| Scenario | Recovery or Prevention Rate | Monthly Potential |
-|---|---:|---:|
-| Conservative | 50% | $2,331 |
-| Moderate | 75% | $3,496.50 |
-| Maximum | 100% | $4,662 |
-
-The moderate scenario represents a potential annualized benefit of $41,958.
-
-These figures are estimates rather than guaranteed savings. Actual financial benefits depend on successful carrier disputes, confirmed invoice credits, validated contractual terms and prevention of future SLA penalties.
-
-The $18,000 monthly leakage estimate provided in the business scenario remains separate from the calculated exposure.
-
-## 4. Day 1 Capabilities
-
-The current application provides:
-
-- Automated ingestion and validation of ERP, tracking and billing records.
-- Detection of SLA breaches, billing overcharges, stalled shipments and orphan or conflicting records.
-- Financial exposure analysis by carrier and exception category.
-- Interactive shipment timelines and evidence-based investigations.
-- Prioritized recovery opportunities.
-- Carrier dispute and customer update email drafts.
-- Data quarantine inspection and CSV export.
-
-The application currently operates on synthetic data. Live production integration and actual financial recovery tracking require additional implementation.
-
-## 5. 30-Day Implementation Plan
+## 30-day implementation plan
 
 | Timeline | Activities |
-|---|---|
-| Days 1–7 | Obtain ERP access, carrier credentials, invoice feeds and contractual SLA terms. Establish operational ownership. |
-| Days 8–14 | Connect approved production data sources, validate mappings and compare reconciliation results with finance records. |
-| Days 15–21 | Conduct an operational pilot, investigate high-value discrepancies and train operations and finance teams. |
-| Days 22–30 | Measure recovery outcomes, establish monitoring, review security controls and obtain customer sign-off. |
+| --- | --- |
+| Days 1–7 | Confirm owners, contractual rates, cancellation terms and targets. |
+| Days 8–14 | IT connects approved ERP, carrier and invoice feeds. Finance checks the results against its records. |
+| Days 15–21 | Pilot high-value disputes and train Operations and Finance teams. |
+| Days 22–30 | Measure recovery, check monitoring, access controls and backups, and obtain customer sign-off. |
 
-Successful implementation requires collaboration between the operations, finance and IT teams.
+Before the pilot, SwiftShip IT must provide authenticated access to ERP records, carrier feeds and invoices. The public demo uses synthetic data and shared, temporary storage.
 
-## 6. Operational Runbooks
+## Operational runbooks
 
-### Carrier Feed Outage
+### Carrier feed outage
 
-1. Identify missing or delayed tracking updates.
-2. Verify carrier service availability and webhook connectivity.
-3. Identify affected shipments and notify the operations team.
-4. Escalate the technical issue to IT and the carrier support team.
-5. Provide customers with verified shipment updates where necessary.
-6. Retrieve and replay missing events after service restoration.
-7. Reconcile affected shipments and document the incident.
+**Operations lead** · Escalate within 30 minutes (proposed).
 
-Automated outage monitoring and retry infrastructure should be introduced during production integration.
+1. Identify missing or delayed tracking updates. Verify carrier service availability and webhook connectivity.
+2. Identify affected shipments and notify Operations. Escalate to IT and carrier support. Provide customers with verified shipment updates.
+3. Retrieve and replay missing events after service restoration. Reconcile affected shipments and document the incident.
 
-### Data Quarantine Backlog
+### Quarantine backlog
 
-1. Review quarantined records through the Data Health dashboard.
-2. Inspect original payloads and validation failure reasons.
-3. Identify the responsible source system and record owner.
-4. Obtain corrected data from the source-system owner.
-5. Reprocess corrected records through the ingestion pipeline.
-6. Verify the updated reconciliation results.
-7. Retain original evidence and document the resolution.
+**Data operations lead** · Review within one business day (proposed).
 
-The current dataset contains two quarantined records: an invalid tracking timestamp and an invalid invoice amount.
+1. In **Data health & quarantine**, inspect original records and validation failure reasons. Obtain corrected data from the source owner. Escalate unresolved cases to IT.
+2. Under **Correct and replay**, enter the correction and operator name. Select **Validate correction**, then **Replay correction**.
+3. Verify the updated reconciliation results. Check **Correction history** and retain the original evidence.
 
-## 7. Success Metrics and KPIs
+## 30-day success measures
 
-| KPI | Current Baseline | Proposed Target |
-|---|---:|---|
+| KPI | Current baseline | Proposed target |
+| --- | --- | --- |
+| Recovered revenue | Not tracked | Finance verifies and totals posted credits weekly |
 | SLA breach rate | 33.3% | Below 15% |
+| Stalled shipments | 8 | Reduce by 50% |
 | Quarantine rate | 0.53% | Below 0.5% |
 | Orphan record rate | 2.67% | Below 1% |
-| Stalled shipments | 8 | Reduce by 50% |
-| Financial double counting | Zero | Maintain zero |
-| Actual recovered revenue | Not tracked | Track confirmed invoice credits |
-| Exception resolution time | Not measured | Establish and improve baseline |
-
-These targets are proposed for customer review and should be validated against actual production volumes and contractual obligations.
-
-## 8. Production Dependencies and Limitations
-
-Before production deployment, SwiftShip will require authenticated ERP and carrier integrations, access controls, monitoring, database backups, customer contact mapping and verified contractual policies.
-
-Actual recovered revenue must be recorded only after financial confirmation. Carrier outage frequency cannot currently be calculated because outage telemetry is unavailable.
-
-## Conclusion
-
-The SwiftShip platform provides a centralized and actionable view of logistics discrepancies and financial exposure. By replacing manual reconciliation with automated validation, evidence-based investigation and prioritized recovery opportunities, it establishes a foundation for improved operational efficiency and revenue assurance.
-
-The recommended next step is a controlled 30-day production pilot with measurable financial and operational outcomes.

@@ -32,11 +32,37 @@ class Report:
         return sum(o["order_status"].lower() != "cancelled" and oid not in disputed
                    for oid, o in self.orders.items())
 
+    @property
+    def unmatched_invoice_cents(self):
+        return sum(money_cents(json.loads(row["raw_payload"])["amount"])
+                   for row in self.orphans if row["source"] == "invoices")
+
     def count(self, kind):
         return int(self.findings.exception_type.eq(kind).sum())
 
     def attributed(self, kind):
         return self.totals["by_type"].get(kind, 0)
+
+    def ranked_fixes(self):
+        """Group attributed cents by the control that could prevent each loss."""
+        amounts = Counter({
+            "Alert operations before the promised date (estimate)": self.attributed(SLA),
+            "Follow up on stalled shipments (estimate)": self.attributed(STALL),
+        })
+        billing = self.findings[self.findings.exception_type == BILLING]
+        for case in billing.itertuples():
+            order = self.orders[case.order_id]
+            amount = case.attributed_impact_cents
+            if order["order_status"] == "Cancelled":
+                amounts["Stop charges on cancelled shipments"] += amount
+                continue
+            # Bills are ordered by issue time, then ID. Count the first bill's
+            # rate excess once and only the remaining excess as repeat charges.
+            first = self.invoices[case.order_id][0]["amount_cents"]
+            rate_excess = max(first - order["contracted_rate_cents"], 0)
+            amounts["Check invoice rates against contracts"] += rate_excess
+            amounts["Block second charges pending review"] += amount - rate_excess
+        return [(action, cents) for action, cents in amounts.most_common() if cents > 0]
 
 
 def feed_counts(orders, events, invoices, orphans, quarantine, data_dir):

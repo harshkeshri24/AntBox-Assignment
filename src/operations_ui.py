@@ -101,7 +101,7 @@ def simulation_panel():
                        "Status": "Replayed" if r["replayed"] else "Quarantined"} for r in rows],
                      hide_index=True, alt="Rejected simulation records and reasons")
         with st.expander("Correct a simulated record", icon=":material/edit_note:"):
-            st.caption("For an ERP row, rename delivery_due back to promised_date, keeping its value.")
+            st.caption("For an ERP row, map delivery_due to promised_date, then validate and replay the correction.")
             correction_editor(rows, sim.db_path)
 
 
@@ -125,8 +125,10 @@ def correction_editor(records, db_path=None):
     _notice(message_key)
     st.text(record["reason"])
     try:
-        original = json.dumps(json.loads(record["raw_payload"]), indent=2, ensure_ascii=False)
+        payload = json.loads(record["raw_payload"])
+        original = json.dumps(payload, indent=2, ensure_ascii=False)
     except ValueError:
+        payload = None
         original = record["raw_payload"]
     with st.expander("Original rejected payload", icon=":material/code:"):
         st.code(original, language="json", wrap_lines=True)
@@ -135,8 +137,14 @@ def correction_editor(records, db_path=None):
     else:
         st.caption("Edit one JSON object. Keep existing record and order IDs. Use UTC timestamps and USD.")
         operator = st.text_input("Operator name", key=f"{scope}-operator", max_chars=80, width=320)
-        text = st.text_area("Corrected JSON", value=original if len(original) <= replay.MAX_LENGTH else "", height=220,
-                            key=f"proposal-{target}", max_chars=replay.MAX_LENGTH)
+        proposal_key = f"proposal-{target}"
+        draft = st.session_state.setdefault(proposal_key, original if len(original) <= replay.MAX_LENGTH else "")
+        if (simulated and record["source"] == "orders" and draft == original
+                and isinstance(payload, dict) and "delivery_due" in payload and "promised_date" not in payload):
+            if st.button("Map delivery_due to promised_date", key=f"map-{target}"):
+                payload["promised_date"] = payload.pop("delivery_due")
+                st.session_state[proposal_key] = json.dumps(payload, indent=2, ensure_ascii=False)
+        text = st.text_area("Corrected JSON", key=proposal_key, height=220, max_chars=replay.MAX_LENGTH)
         preview_key = f"{scope}-preview"
         proposal = (target, operator, text)
         valid = st.session_state.get(preview_key) == proposal

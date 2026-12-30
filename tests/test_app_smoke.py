@@ -32,6 +32,8 @@ def test_all_dashboard_pages_render_without_exceptions():
         app.switch_page(f"app_pages/{page}.py").run()
         assert not app.exception, f"Streamlit page failed: {page}"
         assert not app.error
+        if page in ("recovery", "health"):
+            assert any("$750 unverified, on hold" in item.value for item in app.caption)
 
 
 def test_priority_queue_opens_the_selected_order_and_timeline():
@@ -108,7 +110,10 @@ def test_combined_filters_evidence_and_recovery_link():
     assert all(x in html for x in ("ERP order", "Carrier scans", "Invoice ledger", "$82.00", "INV-DUP-004"))
     assert len(app.code) == 2
     assert "$356.00" in app.code[0].value and "Customer-004" in app.code[1].value
+    assert "proof of delivery" in app.code[1].value
     app.switch_page("app_pages/recovery.py").run()
+    fixes = [line.value for line in app.text if line.value.startswith(("1. ", "2. ", "3. "))]
+    assert [line.split(" · ")[-1] for line in fixes] == ["$1,450", "$1,319", "$1,217"]
     app.segmented_control(key="recovery-type").set_value("Estimated").run()
     assert any("13 orders" in x.value and "$1,450" in x.value for x in app.caption)
     app.button[0].click().run()

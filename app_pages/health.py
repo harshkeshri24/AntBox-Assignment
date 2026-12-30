@@ -5,7 +5,7 @@ import streamlit as st
 
 from src.operations_ui import correction_editor, simulation_panel
 from src.report import SOURCES
-from src.ui import badge, esc, heading, load_report, metrics, panel
+from src.ui import badge, esc, heading, load_report, metrics, money, panel
 
 report = load_report()
 feeds = report.feeds
@@ -58,7 +58,12 @@ with failures, panel("quarantine", height="stretch"):
 
 with unmatched, panel("orphans", height="stretch"):
     heading("Orphan evidence", f"{len(report.orphans)} records")
-    st.caption("These records have no ERP match. They stay available for review with zero attributed exposure.")
+    held = report.unmatched_invoice_cents
+    if held:
+        st.caption(f"Unmatched invoices · {money(held, compact=True)} unverified, on hold until an ERP match. "
+                   "Excluded from total exposure.")
+    elif report.orphans:
+        st.caption("These records have no ERP match and are excluded from total exposure.")
     if report.orphans:
         index = st.selectbox("Unmatched order and source record", range(len(report.orphans)),
                              format_func=lambda i: report.orphans[i]["order_id"] + " · " + report.orphans[i]["record_id"],

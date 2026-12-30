@@ -20,7 +20,9 @@ The supplied synthetic batch contains 60 orders. At the fixed reporting time of 
 | SLA breach rate | 33.3% | 11 late deliveries and 8 overdue shipments among 57 eligible orders |
 | Stalled shipments | 8 | All eight overlap a higher-priority finding |
 
-The three largest cases total **$999**. Investigate a possible duplicate posting and rate variance on ORD-0004, cancellation terms on ORD-0051 and the second charge on ORD-0002. The ledger shows potential disputes and modeled penalties. It contains no confirmed credit postings or evidence of realized monthly savings.
+The [three highest-value fixes](CUSTOMER_HANDOVER.md#top-3-fixes-by-amount-at-risk) address $1,450 in estimated delivery penalties, $1,319 in rate differences and $1,217 in additional charges. Five unmatched invoices totaling **$750** are on hold for ERP verification and excluded from exposure.
+
+The three largest individual cases total **$999**. Investigate a possible duplicate posting and rate variance on ORD-0004, cancellation terms on ORD-0051 and the second charge on ORD-0002. The ledger shows potential disputes and modeled penalties. It contains no confirmed credit postings or evidence of realized monthly savings.
 
 ## Technology and data flow
 
@@ -66,14 +68,14 @@ The first dashboard session builds `swiftship.db` in the writable project root. 
 
 ## Verify the demo
 
-**All 104 tests passed on Windows.** Run `python -m pytest -q` from the repository root to repeat the [test suite](tests/). It covers Streamlit page interactions, database initialization and upgrades, financial reconciliation, email grounding, workflow history, duplicate replay and simulation isolation.
+**All 106 tests passed on Windows.** Run `python -m pytest -q` from the repository root to repeat the [test suite](tests/). It covers Streamlit page interactions, database initialization and upgrades, financial reconciliation, email grounding, workflow history, duplicate replay, simulation isolation, time zone conversion and unreadable feeds.
 
 The figures below describe a fresh database. Corrections made by other visitors can change the live demo.
 
 1. **Executive overview** should show $4,662 across 35 orders, $3,212 confirmed billing differences, $1,450 estimated SLA exposure and 19/57 breaches (33.3%). The queue prioritizes ORD-0004, ORD-0051 and ORD-0002.
 2. **Exception investigator** opens from **Investigate**. Try ORD-0004. Compare its $192 contract with two $274 invoices, review the $356 dispute and expand both email drafts. Filters combine carrier, tier, exception and severity with literal order search. **Export CSV** includes every filtered result across pages.
-3. **Shipment timeline** opens from **View timeline** for the selected order. ORD-0004 arrived six hours early. ORD-0042 is overdue with stale tracking.
-4. **Revenue recovery** separates confirmed amounts from estimates and explains overlap. No credit or recovery ledger is present.
+3. **Shipment timeline** opens from **View timeline** for the selected order. ORD-0004 arrived six hours early. To see an overdue customer email, return to **Exception investigator**, click **Reset**, search for **ORD-0042** and select **Overdue delivery**. Expand **Customer shipment update** to see the last confirmed scan and when to expect a revised delivery time.
+4. **Revenue recovery** ranks preventive actions under **Top fixes by exposure**. For ORD-0004, the first invoice contributes an $82 rate difference and the second contributes $274 in additional charges. The five unmatched invoices appear separately as $750 unverified, on hold. No credit or recovery ledger is present.
 5. **Data health & quarantine** shows 374 input records, 355 accepted including ten orphans, 17 exact repeats and two quarantined payloads. Look up UNKNOWN-001 in the investigator to compare the unmatched tracking and invoice records.
 
 ## Operator workflows
@@ -92,7 +94,7 @@ Decisions persist in SQLite `workflow_log`. The latest transition for that case 
 
 1. In **Data health & quarantine**, click **Simulate dirty feed**. Each click produces fresh IDs and runs the same CSV and JSON ingestion code in a private temporary directory and SQLite database.
 2. Inspect the last batch. Eight rows yield two accepted unmatched records, two exact repeats and four rejections. Both ERP rows use the renamed column `delivery_due`. A bad timestamp and a malformed amount account for the other two failures.
-3. Expand **Correct a simulated record**. Select `SIM-0001-A` in the first batch, enter a demo alias and change the JSON key `delivery_due` to `promised_date`, keeping the date. Select **Validate correction**, then **Replay correction**. The waiting event and invoice now match that ERP order. The main dashboard totals stay unchanged.
+3. Expand **Correct a simulated record**. Select `SIM-0001-A` in the first batch, enter a demo alias and click **Map delivery_due to promised_date**. Check that the date matches the original record. Select **Validate correction**, then **Replay correction**. The waiting event and invoice now match that ERP order. The main dashboard totals stay unchanged.
 4. **Reset simulation** discards only this session’s simulated records and correction history. Use the main **Correct and replay** section only for changes intended to persist in the dashboard database.
 
 ### Correct a quarantined record
@@ -108,7 +110,8 @@ The editor accepts one JSON object up to 16,384 characters. It rejects future sc
 
 ## Ingestion and evidence
 
-- [Ingestion](src/ingestion.py) reads UTF-8 CSV orders and invoices, plus a JSON array of carrier events. Timestamps use YYYY-MM-DD with a space or T, DD/MM/YYYY or MM-DD-YYYY, followed by HH:MM:SS. All timezone-naive times are interpreted as **UTC**. The fixed reporting time is 2026-12-30 12:00 UTC.
+- [Ingestion](src/ingestion.py) reads UTF-8 CSV orders and invoices, plus a JSON array of carrier events. Timestamps use YYYY-MM-DD with a space or T, DD/MM/YYYY or MM-DD-YYYY, followed by HH:MM:SS. Times without a zone are treated as **UTC**. A trailing `Z` means UTC, and numeric offsets are converted to UTC. For example, `2026-12-10T04:30:00+05:30` becomes `2026-12-09 23:00:00` UTC. The fixed reporting time is 2026-12-30 12:00 UTC.
+- If a feed is missing or unreadable, the other feeds still load. **Data health & quarantine** records one failure for that file, including the filename and reason. Invalid UTF-8 is preserved as hexadecimal bytes. Restore the file and rerun ingestion before acting on incomplete results.
 - USD values accept unsigned whole numbers or one or two decimal digits, optional leading dollar signs and correctly grouped thousands, such as `80`, `80.5`, `$80.50` and `$1,234.56`. Quote CSV fields containing commas. The invoice currency must be USD. The parser validates separators, range and precision before converting to integer cents. It rejects negative values, non-finite values, unsupported currencies and fractions of a cent.
 - The first valid ID within each source owns the record. Repeated ERP values are compared after normalization. Events and invoices use the decoded payload. Conflicting reuse goes to quarantine. Unmatched events and invoices retain their original fields until an ERP order arrives. They can then be matched without resending the child feed.
 - Rejected rows retain their source, identifier when available, exact failure reason and original decoded values. A canonical JSON fingerprint preserves different bad payloads under the same ID and reason. A syntactically unreadable JSON document is preserved as one failed input when record boundaries are unreliable. Investigate feed failures before acting on delivery estimates.
@@ -122,7 +125,7 @@ The editor accepts one JSON object up to 16,384 characters. It rejects future sc
 | Cancellation | Dispute the full positive amount billed for a cancelled order. Zero-dollar invoices create no dispute. Exclude cancelled orders from SLA and stall metrics. |
 | SLA | A delivery after its promise or an undelivered eligible order past the deadline is a breach. Use $150 per Enterprise breach and $50 per Standard breach as demo estimates. Divide breached orders by eligible orders. |
 | Stalled | Select the latest event by timestamp, breaking ties by ID. PickedUp, InTransit, Delayed and OutForDelivery qualify only after **more than 48 hours** without an update. Estimate $25 per case. |
-| Conflicting status | A pre-delivery state at or after a delivery scan makes the history disputed. Withhold delay estimates and customer updates. Exclude the shipment from the SLA denominator until verified. Independently supported billing remains eligible. |
+| Conflicting status | A pre-delivery state at or after a delivery scan makes the history disputed. For example, an InTransit scan dated after Delivered triggers review even if another Delivered scan follows. Withhold delay estimates and customer updates. Exclude the shipment from the SLA denominator until verified. Independently supported billing remains eligible. The seed has only orphans in this category. The [conflict test](tests/test_reconciliation.py) exercises the contradictory sequence. |
 | Attribution | Assign one positive amount per order in priority order of billing, SLA, then stall. Keep overlapping findings visible at zero attributed dollars. Unmatched sources and conflict flags have zero assigned impact. Use the ERP carrier or Unknown when blank. |
 | Severity | Critical begins at $300, High at $100, Moderate above $0. Zero-dollar conflicts and orphans receive Review. Other zero-dollar rows are Informational. |
 
